@@ -129,7 +129,7 @@ sbpf-ir/
         ├── native-basic/   # нативный Rust: ветвления, ALU 32/64, деление, циклы
         ├── native-cpi/     # нативный Rust: invoke / invoke_signed в System Program
         ├── anchor-basic/   # Anchor: счётчик с constraints
-        ├── asm/            # ассемблер sBPF: регистры, арифметика, переходы и память, без вызовов (для символьной машины)
+        ├── asm/            # ассемблер sBPF: регистры, арифметика, переходы, память, аккаунты во входе и ошибки (`accounts-*`, `errors`), без вызовов (для символьной машины)
         ├── build.sh        # сборка под v0 и v3 → bin/<имя>.<v0|v3>.so (asm → bin/asm-<имя>.…, jmp32 только v3)
         ├── bin/            # собранные .so (в git)
         └── mainnet/        # контракты из мейннета: dump.sh, programs.txt, MANIFEST.md
