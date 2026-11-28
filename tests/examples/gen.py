@@ -6,6 +6,9 @@ asm/: programs from tests/programs/asm for the symbolic machine:
 no calls (jumps, loops and memory are allowed), a register is read only after being written (r1, r2 and r10
 are written by the VM), results in r1–r9; no accounts, instruction data only where the program reads it (memory).
 An example on .v3.so is for a v3-only program (jmp32).
+
+asm-accounts/: asm programs of the same shape with accounts in the input region. A separate directory, so that the
+machine's differential tests on asm/ keep passing until the machine supports accounts.
 """
 
 import json, struct, os
@@ -74,3 +77,11 @@ w("asm/memory.json",{"program":"../../programs/bin/asm-memory.v0.so","program_id
 # Only for v3: the example points to .v3.so.
 for name in ["jmp32"]:
     w(f"asm/{name}.json",{"program":f"../../programs/bin/asm-{name}.v3.so","program_id":asm,"instruction_data":""})
+
+# accounts-read: A (not writable) and its duplicate (writable: flags of a key are ORed over its entries), then B with
+# 5 bytes of data (pad8 = 3) and rent_epoch 5, which the program does not see (it always reads u64::MAX).
+w("asm-accounts/accounts-read.json",{"program":"../../programs/bin/asm-accounts-read.v0.so","program_id":asm,
+   "instruction_data":"1122334455667788",
+   "accounts":[{"key":alice,"owner":SYS,"lamports":1_000_000},
+               {"key":alice,"owner":SYS,"lamports":1_000_000,"is_writable":True},
+               {"key":bob,"owner":SYS,"lamports":2_000_000,"data":"0102030405","rent_epoch":5}]})

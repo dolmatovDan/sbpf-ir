@@ -55,7 +55,7 @@ fn all_examples() -> Vec<PathBuf> {
             }
         }
     }
-    assert!(paths.len() >= 28);
+    assert!(paths.len() >= 29);
     paths.sort();
     paths
 }
@@ -140,9 +140,9 @@ fn asm() {
         registers: true,
         trace: false,
     };
-    let cases: [(&str, [u64; 9]); 11] = [
+    let cases: [(&str, [u64; 9]); 12] = [
         (
-            "mov",
+            "asm/mov",
             [
                 42,
                 u64::MAX,
@@ -156,7 +156,7 @@ fn asm() {
             ],
         ),
         (
-            "alu64",
+            "asm/alu64",
             [
                 3,
                 0xfffffffffffffff9,
@@ -170,7 +170,7 @@ fn asm() {
             ],
         ),
         (
-            "shift64",
+            "asm/shift64",
             [
                 0x8000000000000000,
                 0xf800000000000000,
@@ -184,7 +184,7 @@ fn asm() {
             ],
         ),
         (
-            "alu32",
+            "asm/alu32",
             [
                 0xffffffff80000000,
                 0xfffffffffffffffe,
@@ -198,7 +198,7 @@ fn asm() {
             ],
         ),
         (
-            "shift32",
+            "asm/shift32",
             [
                 0x80000000,
                 0xf8000000,
@@ -211,9 +211,9 @@ fn asm() {
                 0x1234,
             ],
         ),
-        ("divmod", [14, 2, 1, 9, 71, 1, 2, 0x12492491, 89]),
+        ("asm/divmod", [14, 2, 1, 9, 71, 1, 2, 0x12492491, 89]),
         (
-            "endian",
+            "asm/endian",
             [
                 0x7788,
                 0x55667788,
@@ -228,13 +228,13 @@ fn asm() {
         ),
         // Bit masks of the jump outcomes (see the comment in jump.s), then the last operands.
         (
-            "jump",
+            "asm/jump",
             [0x66, 0x66, 0x6666, 0x6666, 0x6666, 0x6666, 0x66, 1, 6],
         ),
-        ("loop", [10, 55, 3628800, 7, 12, 3, 4, 28, 18]),
+        ("asm/loop", [10, 55, 3628800, 7, 12, 3, 4, 28, 18]),
         // Instruction data length, heap word, stack words, instruction data and the program id after it.
         (
-            "memory",
+            "asm/memory",
             [
                 9,
                 0xcafe,
@@ -249,7 +249,7 @@ fn asm() {
         ),
         // Only v3. Same layout as jump.
         (
-            "jmp32",
+            "asm/jmp32",
             [
                 0x66,
                 0x66,
@@ -262,9 +262,24 @@ fn asm() {
                 0x300000000,
             ],
         ),
+        // Accounts in the input region: three entries, one of them a duplicate (tests/programs/asm/accounts-read.s).
+        (
+            "asm-accounts/accounts-read",
+            [
+                0x400000008,
+                0xf35224dbc79e8702,
+                3,
+                0x100ff,
+                1_000_000,
+                5,
+                0x04030201,
+                u64::MAX,
+                0x8877665544332211,
+            ],
+        ),
     ];
     for (name, expected) in cases {
-        let path = example(&format!("asm/{name}"));
+        let path = example(name);
         for e in versions(&path) {
             let o = run(&e, path.parent().unwrap(), options).unwrap();
             assert_eq!(o.status, Status::Success, "{}: {:?}", e.program, o.error);
