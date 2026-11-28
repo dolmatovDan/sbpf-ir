@@ -55,7 +55,7 @@ fn all_examples() -> Vec<PathBuf> {
             }
         }
     }
-    assert!(paths.len() >= 36);
+    assert!(paths.len() >= 41);
     paths.sort();
     paths
 }
@@ -305,10 +305,10 @@ fn asm() {
     }
 }
 
-/// Account examples that break a runtime rule: the runner reports the instruction error by name, the symbolic machine
-/// relies on these names (docs/runner.md, `error`).
+/// Examples that fail: a broken runtime rule for accounts, a nonzero r0 or a memory access error. The runner reports
+/// the instruction error by name, and the symbolic machine relies on these names (docs/runner.md, `error`).
 #[test]
-fn account_rules() {
+fn failing_examples() {
     let cases = [
         (
             "asm-accounts/accounts-write-readonly-data",
@@ -334,6 +334,11 @@ fn account_rules() {
             "asm-accounts/accounts-write-rent",
             "InsufficientFundsForRent",
         ),
+        ("asm-errors/exit-custom", "Custom(6000)"),
+        ("asm-errors/exit-builtin", "InvalidInstructionData"),
+        ("asm-errors/exit-invalid", "InvalidError"),
+        ("asm-errors/access-violation", "ProgramFailedToComplete"),
+        ("asm-errors/data-too-small", "AccountDataTooSmall"),
     ];
     for (name, error) in cases {
         let path = example(name);

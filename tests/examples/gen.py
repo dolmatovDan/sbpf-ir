@@ -9,6 +9,7 @@ An example on .v3.so is for a v3-only program (jmp32).
 
 asm-accounts/: asm programs of the same shape with accounts in the input region. A separate directory, so that the
 machine's differential tests on asm/ keep passing until the machine supports accounts.
+asm-errors/: asm programs whose examples fail, one per error the runner names (separate for the same reason).
 """
 
 import json, struct, os
@@ -103,3 +104,16 @@ for name,ex in [("accounts-write",write_ex(-100_000,100_000)),
                 ("accounts-write-unbalanced",write_ex(100_000,0)),                          # UnbalancedInstruction
                 ("accounts-write-rent",write_ex(-100_000,100_000,l0=1_050_000))]:           # InsufficientFundsForRent
     w(f"asm-accounts/{name}.json",ex)
+
+# errors: the first byte of instruction data picks the error (tests/programs/asm/errors.s); account 0 is read-only
+# with 8 bytes of data. Exit codes: Custom(6000), a builtin error (3 << 32 = InvalidInstructionData) and a code with
+# both halves set, which is not a builtin (InvalidError).
+def errors_ex(ix):
+    return {"program":"../../programs/bin/asm-errors.v0.so","program_id":asm,"instruction_data":ix.hex(),
+            "accounts":[{"key":alice,"owner":asm,"lamports":2_000_000,"data":"00"*8}]}
+for name,ix in [("exit-custom",b"\0"+u64(6000)),
+                ("exit-builtin",b"\0"+u64(3<<32)),
+                ("exit-invalid",b"\0"+u64((1<<32)|1)),
+                ("access-violation",b"\1"),          # ProgramFailedToComplete
+                ("data-too-small",b"\2")]:           # AccountDataTooSmall
+    w(f"asm-errors/{name}.json",errors_ex(ix))

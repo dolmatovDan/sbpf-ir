@@ -108,6 +108,8 @@ sbpf-lift run tests/examples/native-basic/alu64.json --trace       # + реги�
 sbpf-lift run tests/examples/asm/alu32.json --registers
 ```
 
+Примеры с аккаунтами лежат отдельно, в [`tests/examples/asm-accounts/`](tests/examples/asm-accounts): `accounts-read` читает раскладку входа (дубликат, `data`, `rent_epoch`, указатели на аккаунты), `accounts-write` пишет в `data` и переводит lamports, а остальные примеры нарушают по одному правилу runtime (`ReadonlyLamportChange`, `UnbalancedInstruction`, рента…). В [`tests/examples/asm-errors/`](tests/examples/asm-errors) — ненулевой `r0` (`Custom(6000)`, встроенная ошибка, `InvalidError`) и ошибки доступа к памяти.
+
 ## Структура
 
 ```
