@@ -9,7 +9,8 @@ An example on .v3.so is for a v3-only program (jmp32).
 
 asm-accounts/: asm programs of the same shape with accounts in the input region. A separate directory, so that the
 machine's differential tests on asm/ keep passing until the machine supports accounts.
-asm-errors/: asm programs whose examples fail, one per error the runner names (separate for the same reason).
+asm-errors/: failing examples of errors.s: nonzero r0, memory access errors, data_len/owner changes rejected after exit
+(separate for the same reason; the runtime-rule failures of accounts-write are in asm-accounts/).
 """
 
 import json, struct, os
