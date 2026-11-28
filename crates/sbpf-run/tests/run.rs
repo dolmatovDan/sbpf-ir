@@ -55,7 +55,7 @@ fn all_examples() -> Vec<PathBuf> {
             }
         }
     }
-    assert!(paths.len() >= 28);
+    assert!(paths.len() >= 45);
     paths.sort();
     paths
 }
@@ -132,17 +132,17 @@ fn anchor_basic() {
 }
 
 /// Final r1–r9 of the asm programs on every version they are built for (`versions`); expected values computed
-/// from the `docs/ir.md` semantics and, for `memory`, from the input layout of the agave serializer and the
-/// zeroed heap.
+/// from the `docs/ir.md` semantics and, for `memory`, `accounts-read` and `accounts-write`, from the input layout of
+/// the agave serializer (and the zeroed heap for `memory`).
 #[test]
 fn asm() {
     let options = Options {
         registers: true,
         trace: false,
     };
-    let cases: [(&str, [u64; 9]); 11] = [
+    let cases: [(&str, [u64; 9]); 13] = [
         (
-            "mov",
+            "asm/mov",
             [
                 42,
                 u64::MAX,
@@ -156,7 +156,7 @@ fn asm() {
             ],
         ),
         (
-            "alu64",
+            "asm/alu64",
             [
                 3,
                 0xfffffffffffffff9,
@@ -170,7 +170,7 @@ fn asm() {
             ],
         ),
         (
-            "shift64",
+            "asm/shift64",
             [
                 0x8000000000000000,
                 0xf800000000000000,
@@ -184,7 +184,7 @@ fn asm() {
             ],
         ),
         (
-            "alu32",
+            "asm/alu32",
             [
                 0xffffffff80000000,
                 0xfffffffffffffffe,
@@ -198,7 +198,7 @@ fn asm() {
             ],
         ),
         (
-            "shift32",
+            "asm/shift32",
             [
                 0x80000000,
                 0xf8000000,
@@ -211,9 +211,9 @@ fn asm() {
                 0x1234,
             ],
         ),
-        ("divmod", [14, 2, 1, 9, 71, 1, 2, 0x12492491, 89]),
+        ("asm/divmod", [14, 2, 1, 9, 71, 1, 2, 0x12492491, 89]),
         (
-            "endian",
+            "asm/endian",
             [
                 0x7788,
                 0x55667788,
@@ -228,13 +228,13 @@ fn asm() {
         ),
         // Bit masks of the jump outcomes (see the comment in jump.s), then the last operands.
         (
-            "jump",
+            "asm/jump",
             [0x66, 0x66, 0x6666, 0x6666, 0x6666, 0x6666, 0x66, 1, 6],
         ),
-        ("loop", [10, 55, 3628800, 7, 12, 3, 4, 28, 18]),
+        ("asm/loop", [10, 55, 3628800, 7, 12, 3, 4, 28, 18]),
         // Instruction data length, heap word, stack words, instruction data and the program id after it.
         (
-            "memory",
+            "asm/memory",
             [
                 9,
                 0xcafe,
@@ -249,7 +249,7 @@ fn asm() {
         ),
         // Only v3. Same layout as jump.
         (
-            "jmp32",
+            "asm/jmp32",
             [
                 0x66,
                 0x66,
@@ -262,15 +262,103 @@ fn asm() {
                 0x300000000,
             ],
         ),
+        // Accounts in the input region: three entries, one of them a duplicate (tests/programs/asm/accounts-read.s).
+        (
+            "asm-accounts/accounts-read",
+            [
+                0x400000008,
+                0xf35224dbc79e8702,
+                3,
+                0x100ff,
+                1_000_000,
+                5,
+                0x04030201,
+                u64::MAX,
+                0x8877665544332211,
+            ],
+        ),
+        // Writes to accounts: lamports 0 -> 1 and data of account 0 (tests/programs/asm/accounts-write.s).
+        (
+            "asm-accounts/accounts-write",
+            [
+                1_100_000,
+                0x4000050e0,
+                (-100_000i64) as u64,
+                100_000,
+                0x1122334455667788,
+                1_900_000,
+                1_100_000,
+                0x1122334455667788,
+                1_900_000,
+            ],
+        ),
     ];
     for (name, expected) in cases {
-        let path = example(&format!("asm/{name}"));
+        let path = example(name);
         for e in versions(&path) {
             let o = run(&e, path.parent().unwrap(), options).unwrap();
             assert_eq!(o.status, Status::Success, "{}: {:?}", e.program, o.error);
             let registers = o.registers.unwrap().unwrap();
             assert_eq!(registers[0], 0, "{}", e.program);
             assert_eq!(registers[1..10], expected, "{}", e.program);
+        }
+    }
+}
+
+/// Examples that fail: a broken runtime rule for accounts, a nonzero r0 or a memory access error. The runner reports
+/// the instruction error by name, and the symbolic machine relies on these names (docs/runner.md, `error`).
+#[test]
+fn failing_examples() {
+    let cases = [
+        (
+            "asm-accounts/accounts-write-readonly-data",
+            "ReadonlyDataModified",
+        ),
+        (
+            "asm-accounts/accounts-write-external-data",
+            "ExternalAccountDataModified",
+        ),
+        (
+            "asm-accounts/accounts-write-readonly-lamports",
+            "ReadonlyLamportChange",
+        ),
+        (
+            "asm-accounts/accounts-write-external-spend",
+            "ExternalAccountLamportSpend",
+        ),
+        (
+            "asm-accounts/accounts-write-unbalanced",
+            "UnbalancedInstruction",
+        ),
+        (
+            "asm-accounts/accounts-write-rent",
+            "InsufficientFundsForRent",
+        ),
+        ("asm-errors/exit-custom", "Custom(6000)"),
+        ("asm-errors/exit-builtin", "InvalidInstructionData"),
+        ("asm-errors/exit-invalid", "InvalidError"),
+        ("asm-errors/access-violation", "ProgramFailedToComplete"),
+        ("asm-errors/data-too-small", "AccountDataTooSmall"),
+        ("asm-errors/read-past-writable-data", "InvalidRealloc"),
+        ("asm-errors/data-len-readonly", "ReadonlyDataModified"),
+        (
+            "asm-errors/data-len-external",
+            "ExternalAccountDataModified",
+        ),
+        ("asm-errors/owner-readonly", "ModifiedProgramId"),
+    ];
+    for (name, error) in cases {
+        let path = example(name);
+        for e in versions(&path) {
+            let o = run(&e, path.parent().unwrap(), Options::default()).unwrap();
+            assert_eq!(o.status, Status::Failure, "{}", e.program);
+            assert_eq!(o.error.as_deref(), Some(error), "{name}: {}", e.program);
+            // On failure the runner returns the accounts as they were.
+            let input = load(&path);
+            for (before, after) in input.accounts.iter().zip(&o.accounts) {
+                assert_eq!(before.lamports, after.lamports, "{name}");
+                assert_eq!(before.data, after.data, "{name}");
+            }
         }
     }
 }

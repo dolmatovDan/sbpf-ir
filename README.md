@@ -102,11 +102,13 @@ sbpf-lift run tests/examples/native-basic/alu64.json --trace       # + реги�
 
 Ошибка контракта — `"status": "failure"` и `"error"` (например `tests/examples/native-basic/div-by-zero.json` → `ArithmeticOverflow`). Готовые примеры с аккаунтами, CPI и Anchor — в [`tests/examples/`](tests/examples), полный формат входа и выхода — [`docs/runner.md`](docs/runner.md).
 
-Примеры для символьной машины лежат в [`tests/examples/asm/`](tests/examples/asm). Это программы на ассемблере ([`tests/programs/asm/`](tests/programs/asm)) без вызовов: арифметика в одном блоке (`mov`, `alu64`, `alu32`, `shift64`, `shift32`, `divmod`, `endian`), переходы (`jump` — все условные переходы, `loop` — циклы, `jmp32` — 32-битные переходы, только под v3) и память (`memory` — стек, куча, заголовок входа, данные инструкции и `program_id` за ними; у этого примера непустой `instruction_data`, а каждая запись читается обратно в регистр: раннер возвращает регистры, не память); каждый регистр читается только после записи (`r1`, `r2`, `r10` записывает VM). Итог — значения r1–r9, их возвращает `--registers`:
+Примеры для символьной машины без аккаунтов лежат в [`tests/examples/asm/`](tests/examples/asm). Это программы на ассемблере ([`tests/programs/asm/`](tests/programs/asm)) без вызовов: арифметика в одном блоке (`mov`, `alu64`, `alu32`, `shift64`, `shift32`, `divmod`, `endian`), переходы (`jump` — все условные переходы, `loop` — циклы, `jmp32` — 32-битные переходы, только под v3) и память (`memory` — стек, куча, заголовок входа, данные инструкции и `program_id` за ними; у этого примера непустой `instruction_data`, а каждая запись читается обратно в регистр: раннер возвращает регистры, не память); каждый регистр читается только после записи (`r1`, `r2`, `r10` записывает VM). Итог — значения r1–r9, их возвращает `--registers`:
 
 ```sh
 sbpf-lift run tests/examples/asm/alu32.json --registers
 ```
+
+Примеры с аккаунтами лежат отдельно, в [`tests/examples/asm-accounts/`](tests/examples/asm-accounts): `accounts-read` читает раскладку входа (дубликат, `data`, `rent_epoch`, указатели на аккаунты), `accounts-write` пишет в `data` и переводит lamports, а остальные примеры нарушают по одному правилу runtime (`ReadonlyLamportChange`, `UnbalancedInstruction`, рента…). В [`tests/examples/asm-errors/`](tests/examples/asm-errors) — ненулевой `r0` (`Custom(6000)`, встроенная ошибка, `InvalidError`), ошибки доступа к памяти и запись в `data_len` и `owner` аккаунта, которую runtime отвергает после `exit`.
 
 ## Структура
 
@@ -127,7 +129,7 @@ sbpf-ir/
         ├── native-basic/   # нативный Rust: ветвления, ALU 32/64, деление, циклы
         ├── native-cpi/     # нативный Rust: invoke / invoke_signed в System Program
         ├── anchor-basic/   # Anchor: счётчик с constraints
-        ├── asm/            # ассемблер sBPF: регистры, арифметика, переходы и память, без вызовов (для символьной машины)
+        ├── asm/            # ассемблер sBPF: регистры, арифметика, переходы, память, аккаунты во входе и ошибки (`accounts-*`, `errors`), без вызовов (для символьной машины)
         ├── build.sh        # сборка под v0 и v3 → bin/<имя>.<v0|v3>.so (asm → bin/asm-<имя>.…, jmp32 только v3)
         ├── bin/            # собранные .so (в git)
         └── mainnet/        # контракты из мейннета: dump.sh, programs.txt, MANIFEST.md

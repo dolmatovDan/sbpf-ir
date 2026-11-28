@@ -6,6 +6,11 @@ asm/: programs from tests/programs/asm for the symbolic machine:
 no calls (jumps, loops and memory are allowed), a register is read only after being written (r1, r2 and r10
 are written by the VM), results in r1–r9; no accounts, instruction data only where the program reads it (memory).
 An example on .v3.so is for a v3-only program (jmp32).
+
+asm-accounts/: asm programs of the same shape with accounts in the input region. A separate directory, so that the
+machine's differential tests on asm/ keep passing until the machine supports accounts.
+asm-errors/: failing examples of errors.s: nonzero r0, memory access errors, data_len/owner changes rejected after exit
+(separate for the same reason; the runtime-rule failures of accounts-write are in asm-accounts/).
 """
 
 import json, struct, os
@@ -74,3 +79,47 @@ w("asm/memory.json",{"program":"../../programs/bin/asm-memory.v0.so","program_id
 # Only for v3: the example points to .v3.so.
 for name in ["jmp32"]:
     w(f"asm/{name}.json",{"program":f"../../programs/bin/asm-{name}.v3.so","program_id":asm,"instruction_data":""})
+
+# accounts-read: A (not writable) and its duplicate (writable: flags of a key are ORed over its entries), then B with
+# 5 bytes of data (pad8 = 3) and rent_epoch 5, which the program does not see (it always reads u64::MAX).
+w("asm-accounts/accounts-read.json",{"program":"../../programs/bin/asm-accounts-read.v0.so","program_id":asm,
+   "instruction_data":"1122334455667788",
+   "accounts":[{"key":alice,"owner":SYS,"lamports":1_000_000},
+               {"key":alice,"owner":SYS,"lamports":1_000_000,"is_writable":True},
+               {"key":bob,"owner":SYS,"lamports":2_000_000,"data":"0102030405","rent_epoch":5}]})
+
+# accounts-write: account 0 (16 bytes of data) gets v in data[0..8] and d0 lamports, account 1 gets d1 lamports.
+# The success case moves lamports 0 -> 1 between the program's own account and a foreign writable one; every other
+# example breaks one runtime rule and names the error the runner reports (docs/runner.md, memory-notes.md 3.3, 4).
+# Rent-exempt minimum: (128 + data_len) * 6960, 1 002 240 for 16 bytes.
+def write_ex(d0, d1, own0=True, w0=True, w1=True, l0=2_000_000):
+    return {"program":"../../programs/bin/asm-accounts-write.v0.so","program_id":asm,
+            "instruction_data":(u64(d0)+u64(d1)+u64(0x1122334455667788)).hex(),
+            "accounts":[{"key":alice,"owner":asm if own0 else SYS,"lamports":l0,"data":"00"*16,"is_writable":w0},
+                        {"key":bob,"owner":SYS,"lamports":1_000_000,"is_writable":w1}]}
+for name,ex in [("accounts-write",write_ex(-100_000,100_000)),
+                ("accounts-write-readonly-data",write_ex(-100_000,100_000,w0=False)),       # ReadonlyDataModified
+                ("accounts-write-external-data",write_ex(-100_000,100_000,own0=False)),     # ExternalAccountDataModified
+                ("accounts-write-readonly-lamports",write_ex(-100_000,100_000,w1=False)),   # ReadonlyLamportChange
+                ("accounts-write-external-spend",write_ex(100_000,-100_000)),               # ExternalAccountLamportSpend
+                ("accounts-write-unbalanced",write_ex(100_000,0)),                          # UnbalancedInstruction
+                ("accounts-write-rent",write_ex(-100_000,100_000,l0=1_050_000))]:           # InsufficientFundsForRent
+    w(f"asm-accounts/{name}.json",ex)
+
+# errors: the first byte of instruction data picks the error (tests/programs/asm/errors.s); account 0 has 8 bytes of
+# data and is read-only unless the example says otherwise. Exit codes: Custom(6000), a builtin error
+# (3 << 32 = InvalidInstructionData) and a code with both halves set, which is not a builtin (InvalidError).
+def errors_ex(ix, writable=False, owned=True):
+    return {"program":"../../programs/bin/asm-errors.v0.so","program_id":asm,"instruction_data":ix.hex(),
+            "accounts":[{"key":alice,"owner":asm if owned else SYS,"lamports":2_000_000,"data":"00"*8,
+                         "is_writable":writable}]}
+for name,ix,kw in [("exit-custom",b"\0"+u64(6000),{}),
+                   ("exit-builtin",b"\0"+u64(3<<32),{}),
+                   ("exit-invalid",b"\0"+u64((1<<32)|1),{}),
+                   ("access-violation",b"\1",{}),                                 # ProgramFailedToComplete
+                   ("data-too-small",b"\2",{}),                                   # AccountDataTooSmall
+                   ("read-past-writable-data",b"\2",{"writable":True}),           # InvalidRealloc
+                   ("data-len-readonly",b"\3",{}),                                # ReadonlyDataModified
+                   ("data-len-external",b"\3",{"writable":True,"owned":False}),   # ExternalAccountDataModified
+                   ("owner-readonly",b"\4",{})]:                                  # ModifiedProgramId
+    w(f"asm-errors/{name}.json",errors_ex(ix,**kw))
