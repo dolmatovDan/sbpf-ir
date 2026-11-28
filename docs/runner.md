@@ -41,7 +41,7 @@
 | Поле | Смысл |
 |---|---|
 | `status` | `success` или `failure` |
-| `error` | только при `failure`: `InstructionError` в виде `Debug` — `InvalidInstructionData`, `Custom(6000)`, `ProgramFailedToComplete` (в том числе превышение лимита CU и нарушение доступа к памяти)… Нарушение доступа к данным аккаунта runtime называет точнее: запись в чужие или read-only данные — `ExternalAccountDataModified` / `ReadonlyDataModified`, чтение за концом данных — `AccountDataTooSmall` (read-only) или `InvalidRealloc` (writable). Если инструкция прошла, но оставила аккаунт в недопустимом для ренты состоянии, — `InsufficientFundsForRent`: валидатор откатил бы такую транзакцию |
+| `error` | только при `failure`: `InstructionError` в виде `Debug` — `InvalidInstructionData`, `Custom(6000)`, `ProgramFailedToComplete` (в том числе превышение лимита CU и нарушение доступа к памяти)… Нарушение доступа к данным аккаунта runtime называет точнее: запись в чужие или read-only данные — `ExternalAccountDataModified` / `ReadonlyDataModified`, чтение за концом данных — `AccountDataTooSmall`, если данные нельзя менять (аккаунт не writable или принадлежит другой программе), иначе `InvalidRealloc`. Если инструкция прошла, но оставила аккаунт в недопустимом для ренты состоянии, — `InsufficientFundsForRent`: валидатор откатил бы такую транзакцию |
 | `compute_units` | израсходованные CU, включая CPI |
 | `return_data` | данные `sol_set_return_data`, hex |
 | `accounts` | аккаунты после исполнения: `key`, `owner`, `lamports`, `data` (hex), `executable`; без повторов, в порядке первого вхождения. При `failure` — исходные |

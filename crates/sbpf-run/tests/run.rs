@@ -55,7 +55,7 @@ fn all_examples() -> Vec<PathBuf> {
             }
         }
     }
-    assert!(paths.len() >= 41);
+    assert!(paths.len() >= 45);
     paths.sort();
     paths
 }
@@ -132,8 +132,8 @@ fn anchor_basic() {
 }
 
 /// Final r1–r9 of the asm programs on every version they are built for (`versions`); expected values computed
-/// from the `docs/ir.md` semantics and, for `memory`, from the input layout of the agave serializer and the
-/// zeroed heap.
+/// from the `docs/ir.md` semantics and, for `memory`, `accounts-read` and `accounts-write`, from the input layout of
+/// the agave serializer (and the zeroed heap for `memory`).
 #[test]
 fn asm() {
     let options = Options {
@@ -339,6 +339,13 @@ fn failing_examples() {
         ("asm-errors/exit-invalid", "InvalidError"),
         ("asm-errors/access-violation", "ProgramFailedToComplete"),
         ("asm-errors/data-too-small", "AccountDataTooSmall"),
+        ("asm-errors/read-past-writable-data", "InvalidRealloc"),
+        ("asm-errors/data-len-readonly", "ReadonlyDataModified"),
+        (
+            "asm-errors/data-len-external",
+            "ExternalAccountDataModified",
+        ),
+        ("asm-errors/owner-readonly", "ModifiedProgramId"),
     ];
     for (name, error) in cases {
         let path = example(name);
