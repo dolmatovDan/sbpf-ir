@@ -22,8 +22,8 @@ fn own_programs_load_with_expected_version() {
         count += 1;
     }
     assert_eq!(
-        count, 29,
-        "ожидалось (3 контракта + 11 asm) × (v0, v3) + 1 asm только под v3"
+        count, 31,
+        "ожидалось (3 контракта + 12 asm) × (v0, v3) + 1 asm только под v3"
     );
 }
 

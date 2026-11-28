@@ -85,3 +85,21 @@ w("asm-accounts/accounts-read.json",{"program":"../../programs/bin/asm-accounts-
    "accounts":[{"key":alice,"owner":SYS,"lamports":1_000_000},
                {"key":alice,"owner":SYS,"lamports":1_000_000,"is_writable":True},
                {"key":bob,"owner":SYS,"lamports":2_000_000,"data":"0102030405","rent_epoch":5}]})
+
+# accounts-write: account 0 (16 bytes of data) gets v in data[0..8] and d0 lamports, account 1 gets d1 lamports.
+# The success case moves lamports 0 -> 1 between the program's own account and a foreign writable one; every other
+# example breaks one runtime rule and names the error the runner reports (docs/runner.md, memory-notes.md 3.3, 4).
+# Rent-exempt minimum: (128 + data_len) * 6960, 1 002 240 for 16 bytes.
+def write_ex(d0, d1, own0=True, w0=True, w1=True, l0=2_000_000):
+    return {"program":"../../programs/bin/asm-accounts-write.v0.so","program_id":asm,
+            "instruction_data":(u64(d0)+u64(d1)+u64(0x1122334455667788)).hex(),
+            "accounts":[{"key":alice,"owner":asm if own0 else SYS,"lamports":l0,"data":"00"*16,"is_writable":w0},
+                        {"key":bob,"owner":SYS,"lamports":1_000_000,"is_writable":w1}]}
+for name,ex in [("accounts-write",write_ex(-100_000,100_000)),
+                ("accounts-write-readonly-data",write_ex(-100_000,100_000,w0=False)),       # ReadonlyDataModified
+                ("accounts-write-external-data",write_ex(-100_000,100_000,own0=False)),     # ExternalAccountDataModified
+                ("accounts-write-readonly-lamports",write_ex(-100_000,100_000,w1=False)),   # ReadonlyLamportChange
+                ("accounts-write-external-spend",write_ex(100_000,-100_000)),               # ExternalAccountLamportSpend
+                ("accounts-write-unbalanced",write_ex(100_000,0)),                          # UnbalancedInstruction
+                ("accounts-write-rent",write_ex(-100_000,100_000,l0=1_050_000))]:           # InsufficientFundsForRent
+    w(f"asm-accounts/{name}.json",ex)

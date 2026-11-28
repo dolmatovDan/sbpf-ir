@@ -55,7 +55,7 @@ fn all_examples() -> Vec<PathBuf> {
             }
         }
     }
-    assert!(paths.len() >= 29);
+    assert!(paths.len() >= 36);
     paths.sort();
     paths
 }
@@ -140,7 +140,7 @@ fn asm() {
         registers: true,
         trace: false,
     };
-    let cases: [(&str, [u64; 9]); 12] = [
+    let cases: [(&str, [u64; 9]); 13] = [
         (
             "asm/mov",
             [
@@ -277,6 +277,21 @@ fn asm() {
                 0x8877665544332211,
             ],
         ),
+        // Writes to accounts: lamports 0 -> 1 and data of account 0 (tests/programs/asm/accounts-write.s).
+        (
+            "asm-accounts/accounts-write",
+            [
+                1_100_000,
+                0x4000050e0,
+                (-100_000i64) as u64,
+                100_000,
+                0x1122334455667788,
+                1_900_000,
+                1_100_000,
+                0x1122334455667788,
+                1_900_000,
+            ],
+        ),
     ];
     for (name, expected) in cases {
         let path = example(name);
@@ -286,6 +301,52 @@ fn asm() {
             let registers = o.registers.unwrap().unwrap();
             assert_eq!(registers[0], 0, "{}", e.program);
             assert_eq!(registers[1..10], expected, "{}", e.program);
+        }
+    }
+}
+
+/// Account examples that break a runtime rule: the runner reports the instruction error by name, the symbolic machine
+/// relies on these names (docs/runner.md, `error`).
+#[test]
+fn account_rules() {
+    let cases = [
+        (
+            "asm-accounts/accounts-write-readonly-data",
+            "ReadonlyDataModified",
+        ),
+        (
+            "asm-accounts/accounts-write-external-data",
+            "ExternalAccountDataModified",
+        ),
+        (
+            "asm-accounts/accounts-write-readonly-lamports",
+            "ReadonlyLamportChange",
+        ),
+        (
+            "asm-accounts/accounts-write-external-spend",
+            "ExternalAccountLamportSpend",
+        ),
+        (
+            "asm-accounts/accounts-write-unbalanced",
+            "UnbalancedInstruction",
+        ),
+        (
+            "asm-accounts/accounts-write-rent",
+            "InsufficientFundsForRent",
+        ),
+    ];
+    for (name, error) in cases {
+        let path = example(name);
+        for e in versions(&path) {
+            let o = run(&e, path.parent().unwrap(), Options::default()).unwrap();
+            assert_eq!(o.status, Status::Failure, "{}", e.program);
+            assert_eq!(o.error.as_deref(), Some(error), "{name}: {}", e.program);
+            // On failure the runner returns the accounts as they were.
+            let input = load(&path);
+            for (before, after) in input.accounts.iter().zip(&o.accounts) {
+                assert_eq!(before.lamports, after.lamports, "{name}");
+                assert_eq!(before.data, after.data, "{name}");
+            }
         }
     }
 }
